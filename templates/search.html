@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Music Library</title>
+</head>
+<body>
+    <h1>Music Library</h1>
+
+    <form method="get">
+        <input type="text" name="keyword" placeholder="Song or artist" value="{{ keyword }}">
+        <select name="genre_id">
+            <option value="">All genres</option>
+            {% for g in genres %}
+            <option value="{{ g.genre_id }}" {% if genre_id == g.genre_id|string %}selected{% endif %}>
+                {{ g.genre_name }}
+            </option>
+            {% endfor %}
+        </select>
+        <input type="text" name="year" placeholder="Year" value="{{ year }}">
+        <button type="submit">Search</button>
+    </form>
+
+    <br>
+
+    <table border="1" cellpadding="5">
+        <tr>
+            <th>Title</th>
+            <th>Artist</th>
+            <th>Genre</th>
+            <th>Release Date</th>
+            <th>Duration</th>
+        </tr>
+        {% for s in songs %}
+        <tr>
+            <td>{{ s.song_title }}</td>
+            <td>{{ s.artist_name }}</td>
+            <td>{{ s.genre_name }}</td>
+            <td>{{ s.release_date }}</td>
+            <td>{{ s.duration // 60 }}:{{ "%02d"|format(s.duration % 60) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">No songs found</td></tr>
+        {% endfor %}
+    </table>
+</body>
+</html>
