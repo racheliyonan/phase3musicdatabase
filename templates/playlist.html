@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ playlist.playlist_name }}</title>
+</head>
+<body>
+    <h1>{{ playlist.playlist_name }}</h1>
+    <a href="/playlists">Back to playlists</a>
+    <p>{{ playlist.playlist_description }}</p>
+
+    <h2>Add a song</h2>
+    <form method="post" action="/playlists/{{ playlist.playlist_id }}/add">
+        <select name="song_id">
+            {% for s in available %}
+            <option value="{{ s.song_id }}">{{ s.song_title }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">Add</button>
+    </form>
+
+    <h2>Songs</h2>
+    <table border="1" cellpadding="5">
+        <tr>
+            <th>Title</th>
+            <th>Artist</th>
+        </tr>
+        {% for s in songs %}
+        <tr>
+            <td>{{ s.song_title }}</td>
+            <td>{{ s.artist_name }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="2">No songs yet</td></tr>
+        {% endfor %}
+    </table>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Playlists</title>
+</head>
+<body>
+    <h1>Playlists</h1>
+    <a href="/">Search songs</a>
+
+    <h2>Create a playlist</h2>
+    <form method="post" action="/playlists/create">
+        <input type="text" name="name" placeholder="Playlist name" required>
+        <input type="text" name="description" placeholder="Description">
+        <select name="visibility">
+            <option value="Public">Public</option>
+            <option value="Private">Private</option>
+        </select>
+        <select name="creator_id">
+            {% for u in users %}
+            <option value="{{ u.user_id }}">{{ u.user_name }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">Create</button>
+    </form>
+
+    <h2>All playlists</h2>
+    <table border="1" cellpadding="5">
+        <tr>
+            <th>Name</th>
+            <th>Visibility</th>
+            <th>Creator</th>
+        </tr>
+        {% for p in playlists %}
+        <tr>
+            <td><a href="/playlists/{{ p.playlist_id }}">{{ p.playlist_name }}</a></td>
+            <td>{{ p.visibility }}</td>
+            <td>{{ p.user_name }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</body>
+</html>
