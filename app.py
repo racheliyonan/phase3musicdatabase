@@ -99,6 +99,8 @@ def create_playlist():
 
 @app.route("/playlists/<int:playlist_id>")
 def view_playlist(playlist_id):
+    keyword = request.args.get("keyword", "")
+
     db = get_db()
     cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
@@ -115,18 +117,23 @@ def view_playlist(playlist_id):
     """, (playlist_id,))
     songs = cur.fetchall()
 
-    #not already in playlist
-    cur.execute("""
-        SELECT song_id, song_title FROM song
-        WHERE song_id NOT IN (SELECT song_id FROM playlistsong WHERE playlist_id = %s)
-        ORDER BY song_title
-    """, (playlist_id,))
-    available = cur.fetchall()
+    #songs matching the searchnot already in playlist
+    results = []
+    if keyword:
+        cur.execute("""
+            SELECT song.song_id, song.song_title, artist.artist_name
+            FROM song
+            JOIN artist ON song.artist_id = artist.artist_id
+            WHERE (song.song_title ILIKE %s OR artist.artist_name ILIKE %s)
+              AND song.song_id NOT IN
+                  (SELECT song_id FROM playlistsong WHERE playlist_id = %s)
+            ORDER BY song.song_title
+        """, ("%" + keyword + "%", "%" + keyword + "%", playlist_id))
+        results = cur.fetchall()
 
     cur.close()
     db.close()
-    return render_template("playlist.html", playlist=playlist, songs=songs, available=available)
-
+    return render_template("playlist.html", playlist=playlist, songs=songs, results=results, keyword=keyword)
 
 @app.route("/playlists/<int:playlist_id>/add", methods=["POST"])
 def add_song(playlist_id):
@@ -139,7 +146,48 @@ def add_song(playlist_id):
     db.close()
     return redirect(f"/playlists/{playlist_id}")
 
+@app.route("/playlists/<int:playlist_id>/update", methods=["POST"])
+def update_playlist(playlist_id):
+    name = request.form["name"]
+    visibility = request.form["visibility"]
 
+    db = get_db()
+    cur = db.cursor()
+    cur.execute("""
+        UPDATE playlist
+        SET playlist_name = %s, visibility = %s
+        WHERE playlist_id = %s
+    """, (name, visibility, playlist_id))
+    db.commit()
+    cur.close()
+    db.close()
+    return redirect(f"/playlists/{playlist_id}")
+
+
+@app.route("/playlists/<int:playlist_id>/remove/<int:song_id>", methods=["POST"])
+def remove_song(playlist_id, song_id):
+    db = get_db()
+    cur = db.cursor()
+    cur.execute("DELETE FROM playlistsong WHERE playlist_id = %s AND song_id = %s",
+                (playlist_id, song_id))
+    db.commit()
+    cur.close()
+    db.close()
+    return redirect(f"/playlists/{playlist_id}")
+
+
+@app.route("/playlists/<int:playlist_id>/delete", methods=["POST"])
+def delete_playlist(playlist_id):
+    db = get_db()
+    cur = db.cursor()
+    #delete the rows that point at this playlist then the playlist itself
+    cur.execute("DELETE FROM playlistsong WHERE playlist_id = %s", (playlist_id,))
+    cur.execute("DELETE FROM playlistcollaborator WHERE playlist_id = %s", (playlist_id,))
+    cur.execute("DELETE FROM playlist WHERE playlist_id = %s", (playlist_id,))
+    db.commit()
+    cur.close()
+    db.close()
+    return redirect("/playlists")
 
 
 if __name__ == "__main__":

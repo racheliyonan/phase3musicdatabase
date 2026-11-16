@@ -8,30 +8,67 @@
     <a href="/playlists">Back to playlists</a>
     <p>{{ playlist.playlist_description }}</p>
 
-    <h2>Add a song</h2>
-    <form method="post" action="/playlists/{{ playlist.playlist_id }}/add">
-        <select name="song_id">
-            {% for s in available %}
-            <option value="{{ s.song_id }}">{{ s.song_title }}</option>
-            {% endfor %}
+    <h2>Edit playlist</h2>
+    <form method="post" action="/playlists/{{ playlist.playlist_id }}/update">
+        <input type="text" name="name" value="{{ playlist.playlist_name }}" required>
+        <select name="visibility">
+            <option value="Public" {% if playlist.visibility == 'Public' %}selected{% endif %}>Public</option>
+            <option value="Private" {% if playlist.visibility == 'Private' %}selected{% endif %}>Private</option>
         </select>
-        <button type="submit">Add</button>
+        <button type="submit">Save</button>
     </form>
+
+    <h2>Add a song</h2>
+    <form method="get">
+        <input type="text" name="keyword" placeholder="Search by song or artist" value="{{ keyword }}">
+        <button type="submit">Search</button>
+    </form>
+
+    {% if keyword %}
+    <table border="1" cellpadding="5">
+        {% for r in results %}
+        <tr>
+            <td>{{ r.song_title }}</td>
+            <td>{{ r.artist_name }}</td>
+            <td>
+                <form method="post" action="/playlists/{{ playlist.playlist_id }}/add">
+                    <input type="hidden" name="song_id" value="{{ r.song_id }}">
+                    <button type="submit">Add</button>
+                </form>
+            </td>
+        </tr>
+        {% else %}
+        <tr><td>No matching songs</td></tr>
+        {% endfor %}
+    </table>
+    {% endif %}
 
     <h2>Songs</h2>
     <table border="1" cellpadding="5">
         <tr>
             <th>Title</th>
             <th>Artist</th>
+            <th></th>
         </tr>
         {% for s in songs %}
         <tr>
             <td>{{ s.song_title }}</td>
             <td>{{ s.artist_name }}</td>
+            <td>
+                <form method="post" action="/playlists/{{ playlist.playlist_id }}/remove/{{ s.song_id }}">
+                    <button type="submit">Remove</button>
+                </form>
+            </td>
         </tr>
         {% else %}
-        <tr><td colspan="2">No songs yet</td></tr>
+        <tr><td colspan="3">No songs yet</td></tr>
         {% endfor %}
     </table>
+
+    <br>
+    <form method="post" action="/playlists/{{ playlist.playlist_id }}/delete"
+          onsubmit="return confirm('Delete this playlist?');">
+        <button type="submit">Delete playlist</button>
+    </form>
 </body>
 </html>
