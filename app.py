@@ -11,6 +11,97 @@ def get_db():
 
 
 @app.route("/")
+def login():
+    if request.method == "GET":
+        return render_template("login.html", error=None)
+    username = request.args.get("Username", "")
+    password = request.args.get("Password", "")
+
+    if not username or password:
+        return render_template(
+            "login.html", error="Please fill in every field."
+        )
+
+    db = get_db()
+    cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+    values = []
+    query = """
+        SELECT EXISTS ( 
+        SELECT user_name, user_password
+        FROM appuser
+        WHERE user_name = %s AND user_password = %s
+        );
+    """
+    values.append(username)
+    values.append(password)
+
+    cur.execute(query, values)
+
+    # if it fails, display error msg
+    if cur.fetchone()["found"]:
+        return render_template(
+            "login.html", error="Username or password is incorrect"
+        )
+
+    cur.close()
+    db.close()
+
+    return redirect("/search")
+
+@app.route("/create_account")
+def create_account():
+    if request.method == "GET":
+        return render_template("create_account.html", error=None)
+    name = request.args.get("username", "")
+    password = request.args.get("password", "")
+    email = request.args.get("email", "")
+
+    if not name or not password or not email:
+        return render_template(
+            "create_account.html", error="Please fill in every field."
+        )
+
+
+    db = get_db()
+    cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+    query = """
+        SELECT EXISTS (
+            SELECT email 
+            FROM appuser
+            WHERE user_email = {email}
+        ) AS FOUND
+    """
+
+    cur.execute(query, (email,),)
+
+    if cur.fetchone()["found"]:
+        return render_template(
+            "create_account.html", error="Account using that email already exists"
+        )
+    else:
+        values = []
+        query = """
+            INSERT INTO appuser (user_id, user_name, user_password, user_email, subscription_type)
+            VALUES (
+                (SELECT COALESCE(MAX(user_id), 0) + 1 FROM appuser), %s, %s, %s, "Free"
+            )
+        """
+        values.append(name)
+        values.append(password)
+        values.append(email)
+
+        cur.execute(query, values)
+
+        db.commit()
+        cur.close()
+        db.close()
+
+    return redirect("/")
+
+
+@app.route("/search")
 def search():
     keyword = request.args.get("keyword", "")
     genre_id = request.args.get("genre_id", "")
