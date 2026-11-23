@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Music Library</title>
+</head>
+<body>
+    <h1>Listening History</h1>
+
+    <br>
+
+    <a href="/search">Back to search</a>
+
+    <table border="1" cellpadding="5">
+        <tr>
+            <th>Title</th>
+            <th>Artist</th>
+            <th>Listened on</th>
+        </tr>
+        {% for s in songs %}
+        <tr>
+            <td>{{ s.song_title }}</td>
+            <td>{{ s.artist_name }}</td>
+            <td>{{ s.played_on }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">No listening history found. Listen to more songs!</td></tr>
+        {% endfor %}
+    </table>
+
+
+</body>
+</html>
+
+
+
+

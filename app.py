@@ -1,9 +1,10 @@
-from flask import Flask, render_template, request, redirect
+from flask import Flask, render_template, request, redirect, session
 import psycopg2
 import psycopg2.extras
 from db_config import DB_CONFIG
 
 app = Flask(__name__)
+app.secret_key = "thisisthesecretkey"
 
 
 def get_db():
@@ -28,27 +29,26 @@ def login():
 
     values = []
     query = """
-        SELECT EXISTS ( 
-        SELECT user_name, user_password
+        SELECT user_id
         FROM appuser
         WHERE user_name = %s AND user_password = %s
-        ) AS found;
     """
     values.append(username)
     values.append(password)
 
     cur.execute(query, values)
 
-    found = cur.fetchone()["found"]
+    user = cur.fetchone()
     cur.close()
     db.close()
 
     # if it fails, display error msg
-    if not found:
+    if user is None:
         return render_template(
             "login.html", error="Username or password is incorrect"
         )
 
+    session["user_id"] = user["user_id"]
     return redirect("/search")
 
 @app.route("/create_account", methods=["GET", "POST"])
@@ -282,6 +282,31 @@ def delete_playlist(playlist_id):
     db.close()
     return redirect("/playlists")
 
+@app.route("/listening_history")
+def listening_history():
+    db = get_db()
+    cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+    user_id = session.get("user_id")
+
+    # start with all songs, then narrow it down based on what was typed
+    query = """
+        SELECT lh.played_on, s.song_id, s.song_title, a.artist_name
+        FROM ListeningHistory lh
+        JOIN song s ON s.song_id = lh.song_id
+        JOIN artist a ON s.artist_id = a.artist_id
+        WHERE lh.user_id = %s
+        ORDER BY lh.played_on DESC
+    """
+    values = [user_id]
+
+    cur.execute(query, values)
+    listening_data = cur.fetchall()
+
+    cur.close()
+    db.close()
+
+    return render_template("listening_history.html", songs=listening_data)
 
 if __name__ == "__main__":
     app.run(debug=True)
