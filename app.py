@@ -1,16 +1,109 @@
-from flask import Flask, render_template, request, redirect
+from flask import Flask, render_template, request, redirect, session
 import psycopg2
 import psycopg2.extras
 from db_config import DB_CONFIG
 
 app = Flask(__name__)
+app.secret_key = "thisisthesecretkey"
 
 
 def get_db():
     return psycopg2.connect(**DB_CONFIG)
 
 
-@app.route("/")
+@app.route("/", methods=["GET", "POST"])
+def login():
+    if request.method == "GET":
+        return render_template("login.html", error=None)
+    
+    username = request.form.get("username", "")
+    password = request.form.get("password", "")
+
+    if not username or not password:
+        return render_template(
+            "login.html", error="Please fill in every field."
+        )
+
+    db = get_db()
+    cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+    values = []
+    query = """
+        SELECT user_id
+        FROM appuser
+        WHERE user_name = %s AND user_password = %s
+    """
+    values.append(username)
+    values.append(password)
+
+    cur.execute(query, values)
+
+    user = cur.fetchone()
+    cur.close()
+    db.close()
+
+    # if it fails, display error msg
+    if user is None:
+        return render_template(
+            "login.html", error="Username or password is incorrect"
+        )
+
+    session["user_id"] = user["user_id"]
+    return redirect("/search")
+
+@app.route("/create_account", methods=["GET", "POST"])
+def create_account():
+    if request.method == "GET":
+        return render_template("create_account.html", error=None)
+    name = request.form.get("username", "")
+    password = request.form.get("password", "")
+    email = request.form.get("email", "")
+
+    if not name or not password or not email:
+        return render_template(
+            "create_account.html", error="Please fill in every field."
+        )
+
+
+    db = get_db()
+    cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+    query = """
+        SELECT EXISTS (
+            SELECT 1
+            FROM appuser
+            WHERE email = %s
+        ) AS FOUND
+    """
+
+    cur.execute(query, (email,),)
+
+    if cur.fetchone()["found"]:
+        return render_template(
+            "create_account.html", error="Account using that email already exists"
+        )
+    else:
+        values = []
+        query = """
+            INSERT INTO appuser (user_id, user_name, user_password, email, subscription_type)
+            VALUES (
+                (SELECT COALESCE(MAX(user_id), 0) + 1 FROM appuser), %s, %s, %s, 'Free'
+            )
+        """
+        values.append(name)
+        values.append(password)
+        values.append(email)
+
+        cur.execute(query, values)
+
+        db.commit()
+        cur.close()
+        db.close()
+
+    return redirect("/")
+
+
+@app.route("/search")
 def search():
     keyword = request.args.get("keyword", "")
     genre_id = request.args.get("genre_id", "")
@@ -189,6 +282,31 @@ def delete_playlist(playlist_id):
     db.close()
     return redirect("/playlists")
 
+@app.route("/listening_history")
+def listening_history():
+    db = get_db()
+    cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+    user_id = session.get("user_id")
+
+    # start with all songs, then narrow it down based on what was typed
+    query = """
+        SELECT lh.played_on, s.song_id, s.song_title, a.artist_name
+        FROM ListeningHistory lh
+        JOIN song s ON s.song_id = lh.song_id
+        JOIN artist a ON s.artist_id = a.artist_id
+        WHERE lh.user_id = %s
+        ORDER BY lh.played_on DESC
+    """
+    values = [user_id]
+
+    cur.execute(query, values)
+    listening_data = cur.fetchall()
+
+    cur.close()
+    db.close()
+
+    return render_template("listening_history.html", songs=listening_data)
 
 if __name__ == "__main__":
     app.run(debug=True)
