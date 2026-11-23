@@ -10,14 +10,15 @@ def get_db():
     return psycopg2.connect(**DB_CONFIG)
 
 
-@app.route("/")
+@app.route("/", methods=["GET", "POST"])
 def login():
     if request.method == "GET":
         return render_template("login.html", error=None)
-    username = request.args.get("Username", "")
-    password = request.args.get("Password", "")
+    
+    username = request.form.get("username", "")
+    password = request.form.get("password", "")
 
-    if not username or password:
+    if not username or not password:
         return render_template(
             "login.html", error="Please fill in every field."
         )
@@ -31,31 +32,32 @@ def login():
         SELECT user_name, user_password
         FROM appuser
         WHERE user_name = %s AND user_password = %s
-        );
+        ) AS found;
     """
     values.append(username)
     values.append(password)
 
     cur.execute(query, values)
 
+    found = cur.fetchone()["found"]
+    cur.close()
+    db.close()
+
     # if it fails, display error msg
-    if cur.fetchone()["found"]:
+    if not found:
         return render_template(
             "login.html", error="Username or password is incorrect"
         )
 
-    cur.close()
-    db.close()
-
     return redirect("/search")
 
-@app.route("/create_account")
+@app.route("/create_account", methods=["GET", "POST"])
 def create_account():
     if request.method == "GET":
         return render_template("create_account.html", error=None)
-    name = request.args.get("username", "")
-    password = request.args.get("password", "")
-    email = request.args.get("email", "")
+    name = request.form.get("username", "")
+    password = request.form.get("password", "")
+    email = request.form.get("email", "")
 
     if not name or not password or not email:
         return render_template(
@@ -68,9 +70,9 @@ def create_account():
 
     query = """
         SELECT EXISTS (
-            SELECT email 
+            SELECT 1
             FROM appuser
-            WHERE user_email = {email}
+            WHERE email = %s
         ) AS FOUND
     """
 
@@ -83,9 +85,9 @@ def create_account():
     else:
         values = []
         query = """
-            INSERT INTO appuser (user_id, user_name, user_password, user_email, subscription_type)
+            INSERT INTO appuser (user_id, user_name, user_password, email, subscription_type)
             VALUES (
-                (SELECT COALESCE(MAX(user_id), 0) + 1 FROM appuser), %s, %s, %s, "Free"
+                (SELECT COALESCE(MAX(user_id), 0) + 1 FROM appuser), %s, %s, %s, 'Free'
             )
         """
         values.append(name)
