@@ -49,11 +49,20 @@
             <th>Title</th>
             <th>Artist</th>
             <th></th>
+            <th></th>
         </tr>
         {% for s in songs %}
         <tr>
             <td>{{ s.song_title }}</td>
             <td>{{ s.artist_name }}</td>
+            <td>
+                <form method="post" action="/songs/{{ s.song_id }}/play">
+                    <input type="hidden" name="source" value="playlist">
+                    <input type="hidden" name="playlist_id"
+                        value="{{ playlist.playlist_id }}">
+                    <button type="submit">Play</button>
+                </form>
+            </td>            
             <td>
                 <form method="post" action="/playlists/{{ playlist.playlist_id }}/remove/{{ s.song_id }}">
                     <button type="submit">Remove</button>
@@ -61,9 +70,17 @@
             </td>
         </tr>
         {% else %}
-        <tr><td colspan="3">No songs yet</td></tr>
+        <tr><td colspan="4">No songs yet</td></tr>
         {% endfor %}
     </table>
+
+    <script>
+        document.querySelectorAll(".play-button").forEach(button => {
+            button.addEventListener("click", () => {
+                button.textContent = button.textContent === "Play" ? "Stop" : "Play";
+            });
+        });
+    </script>
 
     <br>
     <form method="post" action="/playlists/{{ playlist.playlist_id }}/delete"

@@ -15,10 +15,12 @@ def get_db():
 def login():
     if request.method == "GET":
         return render_template("login.html", error=None)
-    
+
+    # Get the user's username and password
     username = request.form.get("username", "")
     password = request.form.get("password", "")
 
+    # Give error if not presented
     if not username or not password:
         return render_template(
             "login.html", error="Please fill in every field."
@@ -27,6 +29,7 @@ def login():
     db = get_db()
     cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
+    # Figure out if there is a user with that info
     values = []
     query = """
         SELECT user_id
@@ -42,7 +45,7 @@ def login():
     cur.close()
     db.close()
 
-    # if it fails, display error msg
+    # If it fails, display error msg
     if user is None:
         return render_template(
             "login.html", error="Username or password is incorrect"
@@ -51,23 +54,27 @@ def login():
     session["user_id"] = user["user_id"]
     return redirect("/search")
 
+
 @app.route("/create_account", methods=["GET", "POST"])
 def create_account():
     if request.method == "GET":
         return render_template("create_account.html", error=None)
+
+    # Get name, password, and email
     name = request.form.get("username", "")
     password = request.form.get("password", "")
     email = request.form.get("email", "")
 
+    # Display error if not every field filled out
     if not name or not password or not email:
         return render_template(
             "create_account.html", error="Please fill in every field."
         )
 
-
     db = get_db()
     cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
+    # Figure out if a user with that email already exists
     query = """
         SELECT EXISTS (
             SELECT 1
@@ -78,12 +85,14 @@ def create_account():
 
     cur.execute(query, (email,),)
 
+    # If so, display error message
     if cur.fetchone()["found"]:
         return render_template(
             "create_account.html", error="Account using that email already exists"
         )
     else:
         values = []
+        # Otherwise, insert the new user
         query = """
             INSERT INTO appuser (user_id, user_name, user_password, email, subscription_type)
             VALUES (
@@ -119,7 +128,7 @@ def search():
     # start with all songs, then narrow it down based on what was typed
     query = """
         SELECT song.song_title, artist.artist_name, genre.genre_name,
-               song.release_date, song.duration
+               song.release_date, song.duration, song.song_id
         FROM song
         JOIN artist ON song.artist_id = artist.artist_id
         JOIN genre ON song.genre_id = genre.genre_id
@@ -148,7 +157,6 @@ def search():
     db.close()
 
     return render_template("search.html", songs=songs, genres=genres, keyword=keyword, genre_id=genre_id, year=year)
-
 
 
 @app.route("/playlists")
@@ -282,21 +290,23 @@ def delete_playlist(playlist_id):
     db.close()
     return redirect("/playlists")
 
+
 @app.route("/listening_history")
 def listening_history():
     db = get_db()
     cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
+    # Get the id of current user, makes sure that ListeningHistory is specific to them
     user_id = session.get("user_id")
 
-    # start with all songs, then narrow it down based on what was typed
+    # Get the listening history of user
     query = """
-        SELECT lh.played_on, s.song_id, s.song_title, a.artist_name
+        SELECT lh.played_on, s.song_id, s.song_title, a.artist_name, lh.history_id
         FROM ListeningHistory lh
         JOIN song s ON s.song_id = lh.song_id
         JOIN artist a ON s.artist_id = a.artist_id
         WHERE lh.user_id = %s
-        ORDER BY lh.played_on DESC
+        ORDER BY lh.played_on DESC, lh.history_id DESC
     """
     values = [user_id]
 
@@ -307,6 +317,39 @@ def listening_history():
     db.close()
 
     return render_template("listening_history.html", songs=listening_data)
+
+
+@app.route("/songs/<int:song_id>/play", methods=["POST"])
+def track_play(song_id):
+    # Get the id of current user, makes sure that ListeningHistory is specific to them
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return redirect("/") # to login
+    
+    db = get_db()
+    cur = db.cursor()
+
+    # Add to listening history so we know that that song was played
+    query = """
+        INSERT INTO ListeningHistory (history_id, user_id, song_id, played_on)
+        VALUES ((SELECT COALESCE(MAX(history_id), 0) + 1 FROM ListeningHistory),
+        %s, %s, CURRENT_TIMESTAMP)
+    """
+    values = [user_id, song_id]
+    cur.execute(query, values)
+    db.commit()
+    cur.close()
+    db.close()
+
+    # Return either back to playlist
+    if request.form.get("source") == "playlist":
+        playlist_id = request.form.get("playlist_id")
+        return redirect(f"/playlists/{playlist_id}")
+
+    # Or return back to search, depending on where request is from
+    return redirect("/search")
+
 
 if __name__ == "__main__":
     app.run(debug=True)

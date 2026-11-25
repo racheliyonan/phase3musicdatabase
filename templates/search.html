@@ -33,6 +33,7 @@
             <th>Genre</th>
             <th>Release Date</th>
             <th>Duration</th>
+            <th>Playback</th>
         </tr>
         {% for s in songs %}
         <tr>
@@ -41,10 +42,24 @@
             <td>{{ s.genre_name }}</td>
             <td>{{ s.release_date }}</td>
             <td>{{ s.duration // 60 }}:{{ "%02d"|format(s.duration % 60) }}</td>
+            <td>
+                <form method="post" action="/songs/{{ s.song_id }}/play">
+                    <input type="hidden" name="source" value="search">
+                    <button type="submit">Play</button>
+                </form>
+            </td>
         </tr>
         {% else %}
-        <tr><td colspan="5">No songs found</td></tr>
+        <tr><td colspan="6">No songs found</td></tr>
         {% endfor %}
     </table>
+
+    <script>
+        document.querySelectorAll(".play-button").forEach(button => {
+            button.addEventListener("click", () => {
+                button.textContent = button.textContent === "Play" ? "Stop" : "Play";
+            });
+        });
+    </script>
 </body>
 </html>
