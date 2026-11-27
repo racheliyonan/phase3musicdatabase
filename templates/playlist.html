@@ -2,73 +2,108 @@
 <html>
 <head>
     <title>{{ playlist.playlist_name }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { margin: 0; background: #f8f0fa; color: #1f2937; font-family: Arial, sans-serif; }
+        .sidebar { position: fixed; top: 0; bottom: 0; left: 0; width: 200px; padding: 20px; background: #524f81; }
+        .sidebar h2 { color: white; }
+        .sidebar a { display: block; margin: 10px 0; padding: 12px; border-radius: 0px; color: #dbeafe; text-decoration: none; }
+        .sidebar a:hover { background: #748fda; }
+        main { margin-left: 240px; padding: 30px; }
+        .header { display: flex; justify-content: space-between; align-items: center; }
+        form { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
+        input, select, button { padding: 10px; border: 1px solid #cbd5e1; border-radius: 0%; font: inherit; }
+        button { border-color: #524f81; background: #524f81; color: white; cursor: pointer; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th, td { padding: 10px; border: 1px solid #dbe2ea; text-align: left; }
+        th { background: #e8edf5; }
+        @media (max-width: 640px) {
+            .sidebar { position: static; width: auto; }
+            .sidebar nav { display: flex; gap: 10px; }
+            main { margin-left: 0; padding: 20px; }
+        }
+    </style>
 </head>
 <body>
-    <h1>{{ playlist.playlist_name }}</h1>
-    <a href="/playlists">Back to playlists</a>
-    <p>{{ playlist.playlist_description }}</p>
+    <aside class="sidebar">
+        <h2>Music Library</h2>
+        <nav aria-label="Main navigation">
+            <a href="/search">Song Search</a>
+            <a href="/playlists">Playlists</a>
+            <a href="/listening_history">Listening History</a>
+        </nav>
+    </aside>
+    <main>
+        <div class="header">
+            <h1>{{ playlist.playlist_name }}</h1>
+            <a href="/">Logout</a>
+        </div>
+        <p>{{ playlist.playlist_description }}</p>
 
-    <h2>Edit playlist</h2>
-    <form method="post" action="/playlists/{{ playlist.playlist_id }}/update">
-        <input type="text" name="name" value="{{ playlist.playlist_name }}" required>
-        <select name="visibility">
-            <option value="Public" {% if playlist.visibility == 'Public' %}selected{% endif %}>Public</option>
-            <option value="Private" {% if playlist.visibility == 'Private' %}selected{% endif %}>Private</option>
-        </select>
-        <button type="submit">Save</button>
-    </form>
+        <h2>Edit playlist</h2>
+        <form method="post" action="/playlists/{{ playlist.playlist_id }}/update">
+            <input type="text" name="name" value="{{ playlist.playlist_name }}" required>
+            <select name="visibility">
+                <option value="Public" {% if playlist.visibility == 'Public' %}selected{% endif %}>Public</option>
+                <option value="Private" {% if playlist.visibility == 'Private' %}selected{% endif %}>Private</option>
+            </select>
+            <button type="submit">Save</button>
+        </form>
 
-    <h2>Add a song</h2>
-    <form method="get">
-        <input type="text" name="keyword" placeholder="Search by song or artist" value="{{ keyword }}">
-        <button type="submit">Search</button>
-    </form>
+        <h2>Add a song</h2>
+        <form method="get">
+            <input type="text" name="keyword" placeholder="Search by song or artist" value="{{ keyword }}">
+            <button type="submit">Search</button>
+        </form>
+        {% if keyword %}
+        <div class="table-wrap">
+            <table>
+                {% for r in results %}
+                <tr>
+                    <td>{{ r.song_title }}</td>
+                    <td>{{ r.artist_name }}</td>
+                    <td>
+                        <form method="post" action="/playlists/{{ playlist.playlist_id }}/add">
+                            <input type="hidden" name="song_id" value="{{ r.song_id }}">
+                            <button type="submit">Add</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3">No matching songs</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+        {% endif %}
 
-    {% if keyword %}
-    <table border="1" cellpadding="5">
-        {% for r in results %}
-        <tr>
-            <td>{{ r.song_title }}</td>
-            <td>{{ r.artist_name }}</td>
-            <td>
-                <form method="post" action="/playlists/{{ playlist.playlist_id }}/add">
-                    <input type="hidden" name="song_id" value="{{ r.song_id }}">
-                    <button type="submit">Add</button>
-                </form>
-            </td>
-        </tr>
-        {% else %}
-        <tr><td>No matching songs</td></tr>
-        {% endfor %}
-    </table>
-    {% endif %}
-
-    <h2>Songs</h2>
-    <table border="1" cellpadding="5">
-        <tr>
-            <th>Title</th>
-            <th>Artist</th>
-            <th></th>
-        </tr>
-        {% for s in songs %}
-        <tr>
-            <td>{{ s.song_title }}</td>
-            <td>{{ s.artist_name }}</td>
-            <td>
-                <form method="post" action="/playlists/{{ playlist.playlist_id }}/remove/{{ s.song_id }}">
-                    <button type="submit">Remove</button>
-                </form>
-            </td>
-        </tr>
-        {% else %}
-        <tr><td colspan="3">No songs yet</td></tr>
-        {% endfor %}
-    </table>
-
-    <br>
-    <form method="post" action="/playlists/{{ playlist.playlist_id }}/delete"
-          onsubmit="return confirm('Delete this playlist?');">
-        <button type="submit">Delete playlist</button>
-    </form>
+        <h2>Songs</h2>
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>Title</th>
+                    <th>Artist</th>
+                    <th></th>
+                </tr>
+                {% for s in songs %}
+                <tr>
+                    <td>{{ s.song_title }}</td>
+                    <td>{{ s.artist_name }}</td>
+                    <td>
+                        <form method="post" action="/playlists/{{ playlist.playlist_id }}/remove/{{ s.song_id }}">
+                            <button type="submit">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3">No songs yet</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+        <form method="post" action="/playlists/{{ playlist.playlist_id }}/delete"
+              onsubmit="return confirm('Delete this playlist?');">
+            <button type="submit">Delete playlist</button>
+        </form>
+    </main>
 </body>
 </html>
