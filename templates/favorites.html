@@ -1,0 +1,146 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Liked Songs</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body {
+            margin: 0;
+            background: #f8f0fa;
+            color: #1f2937;
+            font-family: Arial, sans-serif;
+        }
+        .sidebar {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            width: 200px;
+            padding: 20px;
+            background: #524f81;
+        }
+        .sidebar h2 { color: white; }
+        .sidebar a {
+            display: block;
+            margin: 10px 0;
+            padding: 12px;
+            color: #dbeafe;
+            text-decoration: none;
+        }
+        .sidebar a:hover, .active {
+            background: #748fda;
+        }
+        main {
+            margin-left: 240px;
+            padding: 30px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+        th, td {
+            padding: 12px;
+            border: 1px solid #dbe2ea;
+            text-align: left;
+        }
+        th { background: #e8edf5; }
+        button {
+            padding: 10px;
+            border: 1px solid #524f81;
+            background: #524f81;
+            color: white;
+            cursor: pointer;
+            font: inherit;
+        }
+        button:hover {
+            background: #748fda;
+        }
+        .summary {
+            background: white;
+            padding: 20px;
+            border: 1px solid #dbe2ea;
+            margin: 20px 0;
+        }
+        .summary h2 {
+            color: #524f81;
+            margin: 10px 0;
+            font-size: 32px;
+        }
+        .table-wrap { overflow-x: auto; }
+        @media (max-width: 640px) {
+            .sidebar { position: static; width: auto; }
+            main { margin-left: 0; padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2>Music Library</h2>
+        <nav aria-label="Main navigation">
+            <a href="/search">Song Search</a>
+            <a href="/playlists">Playlists</a>
+            <a href="/listening_history">Listening History</a>
+            <a href="/analytics">Listening Analytics</a>
+            <a href="/favorites" class="active">Liked Songs</a>
+        </nav>
+    </aside>
+
+    <main>
+        <div class="header">
+            <h1>Liked Songs</h1>
+            <a href="/">Logout</a>
+        </div>
+
+        <p>View and manage your favorite music.</p>
+
+        <div class="summary">
+            <p>Total Liked Songs</p>
+            <h2>{{ songs|length }}</h2>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>Title</th>
+                    <th>Artist</th>
+                    <th>Genre</th>
+                    <th>Date Liked</th>
+                    <th>Action</th>
+                </tr>
+
+                {% for s in songs %}
+                <tr>
+                    <td>{{ s.song_title }}</td>
+                    <td>{{ s.artist_name }}</td>
+                    <td>{{ s.genre_name }}</td>
+                    <td>{{ s.date_favorited }}</td>
+                    <td>
+                        <form method="post"
+                              action="/songs/{{ s.song_id }}/unlike">
+                            <input type="hidden"
+                                   name="source"
+                                   value="favorites">
+                            <button type="submit">Unlike</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5">
+                        No liked songs yet.
+                        <a href="/search">Explore music</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+    </main>
+</body>
+</html>

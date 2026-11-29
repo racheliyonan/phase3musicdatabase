@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -32,6 +33,8 @@
             <a href="/search">Song Search</a>
             <a href="/playlists">Playlists</a>
             <a href="/listening_history">Listening History</a>
+            <a href="/analytics">Listening Analytics</a>
+            <a href="/favorites">Liked Songs</a>
         </nav>
     </aside>
     <main>
@@ -61,6 +64,7 @@
                     <th>Release Date</th>
                     <th>Duration</th>
                     <th>Playback</th>
+                    <th>Favorites</th>
                 </tr>
                 {% for s in songs %}
                 <tr>
@@ -75,9 +79,20 @@
                             <button type="submit">Play</button>
                         </form>
                     </td>
+                    <td>
+                        {% if s.song_id in liked_song_ids %}
+                        <form method="post" action="/songs/{{ s.song_id }}/unlike">
+                            <button type="submit">♥ Unlike</button>
+                        </form>
+                        {% else %}
+                        <form method="post" action="/songs/{{ s.song_id }}/like">
+                            <button type="submit">♡ Like</button>
+                        </form>
+                        {% endif %}
+                    </td>
                 </tr>
                 {% else %}
-                <tr><td colspan="6">No songs found</td></tr>
+                <tr><td colspan="7">No songs found</td></tr>
                 {% endfor %}
             </table>
         </div>

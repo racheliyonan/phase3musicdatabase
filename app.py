@@ -351,5 +351,156 @@ def track_play(song_id):
     return redirect("/search")
 
 
+@app.route("/analytics")
+def analytics():
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return redirect("/")
+
+    db = get_db()
+    cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+    # Get total plays and unique songs
+    cur.execute("""
+        SELECT COUNT(*) AS total_plays,
+               COUNT(DISTINCT song_id) AS unique_songs
+        FROM listeninghistory
+        WHERE user_id = %s
+    """, (user_id,))
+    stats = cur.fetchone()
+
+    # Get top 5 genres
+    cur.execute("""
+        SELECT g.genre_name, COUNT(*) AS play_count
+        FROM listeninghistory lh
+        JOIN song s ON lh.song_id = s.song_id
+        JOIN genre g ON s.genre_id = g.genre_id
+        WHERE lh.user_id = %s
+        GROUP BY g.genre_id, g.genre_name
+        ORDER BY play_count DESC, g.genre_name
+        LIMIT 5
+    """, (user_id,))
+    top_genres = cur.fetchall()
+
+    # Get top 5 artists
+    cur.execute("""
+        SELECT a.artist_name, COUNT(*) AS play_count
+        FROM listeninghistory lh
+        JOIN song s ON lh.song_id = s.song_id
+        JOIN artist a ON s.artist_id = a.artist_id
+        WHERE lh.user_id = %s
+        GROUP BY a.artist_id, a.artist_name
+        ORDER BY play_count DESC, a.artist_name
+        LIMIT 5
+    """, (user_id,))
+    top_artists = cur.fetchall()
+
+    # Get top 5 songs
+    cur.execute("""
+        SELECT s.song_title, a.artist_name,
+               COUNT(*) AS play_count
+        FROM listeninghistory lh
+        JOIN song s ON lh.song_id = s.song_id
+        JOIN artist a ON s.artist_id = a.artist_id
+        WHERE lh.user_id = %s
+        GROUP BY s.song_id, s.song_title, a.artist_name
+        ORDER BY play_count DESC, s.song_title, s.song_id
+        LIMIT 5
+    """, (user_id,))
+    top_songs = cur.fetchall()
+
+    cur.close()
+    db.close()
+
+    return render_template(
+        "analytics.html",
+        stats=stats,
+        top_genres=top_genres,
+        top_artists=top_artists,
+        top_songs=top_songs
+    )
+
+
+@app.route("/favorites")
+def favorites():
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return redirect("/")
+
+    db = get_db()
+    cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+    # Get all songs liked by the current user
+    cur.execute("""
+        SELECT s.song_id, s.song_title, a.artist_name,
+               g.genre_name, uf.date_favorited
+        FROM userfavorites uf
+        JOIN song s ON uf.song_id = s.song_id
+        JOIN artist a ON s.artist_id = a.artist_id
+        JOIN genre g ON s.genre_id = g.genre_id
+        WHERE uf.user_id = %s
+        ORDER BY uf.date_favorited DESC, s.song_title
+    """, (user_id,))
+
+    songs = cur.fetchall()
+
+    cur.close()
+    db.close()
+
+    return render_template("favorites.html", songs=songs)
+
+
+@app.route("/songs/<int:song_id>/like", methods=["POST"])
+def like_song(song_id):
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return redirect("/")
+
+    db = get_db()
+    cur = db.cursor()
+
+    # Add song to user's favorites
+    cur.execute("""
+        INSERT INTO userfavorites
+            (user_id, song_id, date_favorited)
+        VALUES (%s, %s, CURRENT_DATE)
+        ON CONFLICT (user_id, song_id) DO NOTHING
+    """, (user_id, song_id))
+
+    db.commit()
+    cur.close()
+    db.close()
+
+    return redirect("/search")
+
+
+@app.route("/songs/<int:song_id>/unlike", methods=["POST"])
+def unlike_song(song_id):
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return redirect("/")
+
+    db = get_db()
+    cur = db.cursor()
+
+    # Remove song from user's favorites
+    cur.execute("""
+        DELETE FROM userfavorites
+        WHERE user_id = %s AND song_id = %s
+    """, (user_id, song_id))
+
+    db.commit()
+    cur.close()
+    db.close()
+
+    if request.form.get("source") == "favorites":
+        return redirect("/favorites")
+
+    return redirect("/search")
+
 if __name__ == "__main__":
     app.run(debug=True)

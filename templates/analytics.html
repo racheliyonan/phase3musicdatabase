@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Listening Analytics</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body {
+            margin: 0;
+            background: #f8f0fa;
+            color: #1f2937;
+            font-family: Arial, sans-serif;
+        }
+        .sidebar {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            width: 200px;
+            padding: 20px;
+            background: #524f81;
+        }
+        .sidebar h2 { color: white; }
+        .sidebar a {
+            display: block;
+            margin: 10px 0;
+            padding: 12px;
+            color: #dbeafe;
+            text-decoration: none;
+        }
+        .sidebar a:hover, .active {
+            background: #748fda;
+        }
+        main {
+            margin-left: 240px;
+            padding: 30px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            flex: 1;
+            background: white;
+            padding: 20px;
+            border: 1px solid #dbe2ea;
+        }
+        .stat-card h2 {
+            color: #524f81;
+            font-size: 32px;
+            margin: 10px 0;
+        }
+        .section { margin-top: 30px; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+        th, td {
+            padding: 12px;
+            border: 1px solid #dbe2ea;
+            text-align: left;
+        }
+        th { background: #e8edf5; }
+        .bar-container {
+            background: #e8edf5;
+            height: 15px;
+            margin-top: 8px;
+        }
+        .bar {
+            background: #524f81;
+            height: 100%;
+        }
+        @media (max-width: 640px) {
+            .sidebar { position: static; width: auto; }
+            main { margin-left: 0; padding: 20px; }
+            .stats { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2>Music Library</h2>
+        <nav aria-label="Main navigation">
+            <a href="/search">Song Search</a>
+            <a href="/playlists">Playlists</a>
+            <a href="/listening_history">Listening History</a>
+            <a href="/analytics" class="active">Listening Analytics</a>
+        </nav>
+    </aside>
+
+    <main>
+        <div class="header">
+            <h1>Listening Analytics</h1>
+            <a href="/">Logout</a>
+        </div>
+
+        <p>Explore your listening habits and most played music.</p>
+
+        <div class="stats">
+            <div class="stat-card">
+                <p>Total Plays</p>
+                <h2>{{ stats.total_plays }}</h2>
+            </div>
+            <div class="stat-card">
+                <p>Unique Songs Played</p>
+                <h2>{{ stats.unique_songs }}</h2>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Top Genres</h2>
+            <table>
+                <tr>
+                    <th>Rank</th>
+                    <th>Genre</th>
+                    <th>Plays</th>
+                </tr>
+                {% for g in top_genres %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>
+                        {{ g.genre_name }}
+                        <div class="bar-container">
+                            <div class="bar"
+                                 style="width: {{ (g.play_count / stats.total_plays * 100)|round(1) }}%;">
+                            </div>
+                        </div>
+                    </td>
+                    <td>{{ g.play_count }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3">No listening data yet.</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>Top Artists</h2>
+            <table>
+                <tr>
+                    <th>Rank</th>
+                    <th>Artist</th>
+                    <th>Plays</th>
+                </tr>
+                {% for a in top_artists %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ a.artist_name }}</td>
+                    <td>{{ a.play_count }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3">No listening data yet.</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>Top Songs</h2>
+            <table>
+                <tr>
+                    <th>Rank</th>
+                    <th>Song</th>
+                    <th>Artist</th>
+                    <th>Plays</th>
+                </tr>
+                {% for s in top_songs %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ s.song_title }}</td>
+                    <td>{{ s.artist_name }}</td>
+                    <td>{{ s.play_count }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4">No listening data yet.</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+    </main>
+</body>
+</html>
